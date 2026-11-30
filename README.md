@@ -5,7 +5,7 @@ A script-driven animated stick figure video generator. You write a short JSON st
 - procedural, skeleton-based animation: 50+ actions (walk, run, jump, dance, punch, sit, fall…) with automatic blending between them
 - facial expressions, blinking, and lip-sync driven by the voice audio
 - speech, thought and shout bubbles with a typewriter reveal
-- voices from Windows text-to-speech (one voice per character, plus a narrator), procedural sound effects and optional background music
+- voices from Piper, free neural text-to-speech that runs offline on any OS (one voice per character, plus a narrator), procedural sound effects and optional background music
 - 12 background presets with parallax, 30+ props, held items, comic effects (POW!, hearts, ?, !, Zzz…)
 - camera pans, zooms, follow, focus and shake, plus title cards, captions and fades
 
@@ -15,7 +15,7 @@ At 1280×720, 30 fps it renders a 90-second video in under a minute on a 12-thre
 
 - Python 3.9+ with `Pillow` and `numpy` (`pip install -r requirements.txt`)
 - `ffmpeg` on PATH (or `pip install imageio-ffmpeg`)
-- Voices use Windows SAPI (built into Windows). On other operating systems the video renders without voices.
+- Voices use Piper (`piper-tts`, in requirements). Each voice model (~63 MB) downloads once on first use into `.cache/piper/`. `--voices sapi` uses the Windows built-in voices instead.
 
 ## Prompt mode: an idea in, a video out
 
@@ -48,7 +48,7 @@ python -m stickman list                                 # every action / mood / 
 
 `python -m stickman lines story.json` exports every spoken line with its start and end time, for adding an external voice track. Running the engine from an automated agent or on Linux is covered in [INTEGRATION.md](INTEGRATION.md).
 
-Render options: `--no-tts`, `--no-sfx`, `--workers N`, `--ss N` (supersampling, default 2), `--fps`, `--crf`.
+Render options: `--voices auto|piper|sapi`, `--no-tts`, `--no-sfx`, `--workers N`, `--ss N` (supersampling, default 2), `--fps`, `--crf`.
 
 ## Script format
 
@@ -129,7 +129,7 @@ Backgrounds: `white paper park city sunset night room office desert beach snow s
 
 Props: `tree pine palm bush flower rock cactus house building lamp bench chair stool sofa table desk bed tv door window picture plant sign car fence mailbox box trash campfire tent cake cloud podium`. Every prop takes `x`, `scale`, `flip`, `color`, `y` (lift off the ground), and `"layer": "front"` to draw it in front of the characters. Chairs, benches, stools and sofas match the seated hip height, so put the prop's `x` where the character sits.
 
-Characters take `color`, `height` (default 190), `width` (line thickness), `solid_head`, `accessories` (`tophat cap crown bow spiky_hair long_hair ponytail glasses sunglasses beard mustache headband tie cape`), `voice` (any installed SAPI voice name fragment, or `male`/`female`), `rate` (-10..10) and `pitch`.
+Characters take `color`, `height` (default 190), `width` (line thickness), `solid_head`, `accessories` (`tophat cap crown bow spiky_hair long_hair ponytail glasses sunglasses beard mustache headband tie cape`), `voice` (`male`/`David`, `female`/`Zira`, `Hazel` for British female, or any Piper voice id such as `en_US-joe-medium`), `rate` (-10..10) and `pitch`.
 
 ## How it works
 

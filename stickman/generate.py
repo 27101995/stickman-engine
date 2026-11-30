@@ -81,7 +81,8 @@ A gesture with "parallel": true right after a walk plays while walking (e.g. wav
 ## Accessories
 {", ".join(sorted(ACCESSORIES))}
 ## Voices
-David (male, US), Zira (female, US), Hazel (female, UK). Differentiate same-voice characters with pitch (0.8–1.2) and rate.
+David (male, US), Zira (female, US), Hazel (female, UK), or any Piper voice id such as en_US-joe-medium or
+en_GB-northern_english_male-medium. Differentiate same-voice characters with pitch (0.8–1.2) and rate.
 """
 
 

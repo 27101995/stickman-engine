@@ -20,13 +20,13 @@ def load_script(path):
 FORMATS = {"landscape": (1280, 720), "hd": (1920, 1080), "vertical": (1080, 1920), "square": (1080, 1080)}
 
 
-def prepare(path, tts=True, log=print, fmt=None):
+def prepare(path, tts=True, log=print, fmt=None, engine="auto"):
     script = load_script(path)
     if fmt:
         script["width"], script["height"] = FORMATS[fmt]
     speech = {}
     if tts:
-        speech = audio.prepare_speech(collect_lines(script), log)
+        speech = audio.prepare_speech(collect_lines(script), log, engine=engine)
     movie = build(script, speech)
     return script, movie, speech
 
@@ -36,7 +36,7 @@ def cmd_render(a):
     out = a.output or os.path.join("out", base + ".mp4")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     print(f"[1/3] building timeline from {a.script}")
-    script, movie, speech = prepare(a.script, tts=not a.no_tts, fmt=a.format)
+    script, movie, speech = prepare(a.script, tts=not a.no_tts, fmt=a.format, engine=a.voices)
     if a.fps:
         movie.fps = a.fps
     print(f"      {len(movie.scenes)} scenes, {movie.duration:.1f}s at {movie.W}x{movie.H} {movie.fps}fps")
@@ -118,7 +118,7 @@ def cmd_list(a):
 
 def cmd_lines(a):
     """Export every spoken line with its start/end time (for adding an external voice track)."""
-    _, movie, _ = prepare(a.script, tts=not a.no_tts)
+    _, movie, _ = prepare(a.script, tts=not a.no_tts, engine=a.voices)
     out = []
     for sc in movie.scenes:
         for b in sc.bubbles:
@@ -178,8 +178,15 @@ def _format_arg(p):
                         "square 1080x1080; overrides the script's width/height")
 
 
+def _voices_arg(p):
+    p.add_argument("--voices", default="auto", choices=["auto", "piper", "sapi"],
+                   help="voice engine: piper (free neural voices, any OS), sapi (Windows built-in); "
+                        "auto = piper if installed, else sapi on Windows")
+
+
 def _render_args(r):
     _format_arg(r)
+    _voices_arg(r)
     r.add_argument("--draft", action="store_true", help="fast preview quality (no supersampling)")
     r.add_argument("--ss", type=int, default=2, help="supersampling factor (default 2)")
     r.add_argument("--workers", type=int, default=0, help="parallel render processes (default: cpu-1)")
@@ -224,7 +231,8 @@ def main(argv=None):
     ln = sub.add_parser("lines", help="export spoken lines with timings (JSON) for an external voice track")
     ln.add_argument("script")
     ln.add_argument("-o", "--output")
-    ln.add_argument("--no-tts", action="store_true", help="use reading-time estimates instead of Windows TTS lengths")
+    ln.add_argument("--no-tts", action="store_true", help="use reading-time estimates instead of real voice lengths")
+    _voices_arg(ln)
     ln.set_defaults(fn=cmd_lines)
 
     ck = sub.add_parser("check", help="validate a script without rendering")

@@ -1,4 +1,4 @@
-"""Voices (Windows SAPI text-to-speech), procedural sound effects and the final mix."""
+"""Voices (Piper neural TTS or Windows SAPI), procedural sound effects and the final mix."""
 import hashlib
 import json
 import os
@@ -40,8 +40,42 @@ def cache_dir():
     return d
 
 
+# Voice backends: "piper" (free neural voices, any OS) or "sapi" (Windows built-in).
+BACKEND = None
+PIPER_DEFAULT = "en_US-ryan-medium"
+PIPER_MAP = {  # character voice names -> Piper voices
+    "": PIPER_DEFAULT, "male": PIPER_DEFAULT, "david": PIPER_DEFAULT,
+    "female": "en_US-amy-medium", "zira": "en_US-amy-medium",
+    "hazel": "en_GB-alba-medium", "narrator": "en_GB-alba-medium",
+}
+PIPER_PATTERN = re.compile(r"^[a-z]{2,3}_[A-Z]{2}-[^-]+-(x_low|low|medium|high)$")
+
+
+def piper_voice(name):
+    """Map a script voice name to a Piper voice id (a full id like en_US-joe-medium is used as is)."""
+    name = (name or "").strip()
+    if PIPER_PATTERN.match(name):
+        return name
+    return PIPER_MAP.get(name.lower(), PIPER_DEFAULT)
+
+
+def choose_backend(pref="auto"):
+    if pref in ("none", None):
+        return None
+    if pref in ("auto", "piper"):
+        try:
+            import piper  # noqa: F401
+            return "piper"
+        except ImportError:
+            if pref == "piper":
+                raise SystemExit("Piper is not installed: pip install piper-tts")
+    if pref in ("auto", "sapi") and os.name == "nt":
+        return "sapi"
+    return None
+
+
 def _key_file(key):
-    h = hashlib.sha1(repr(key).encode("utf8")).hexdigest()[:20]
+    h = hashlib.sha1(repr((BACKEND,) + tuple(key)).encode("utf8")).hexdigest()[:20]
     return os.path.join(cache_dir(), "tts", h + ".wav")
 
 
@@ -50,12 +84,8 @@ def _clean(text):
     return text.replace("...", ", ").strip() or "hmm"
 
 
-def tts_supported():
-    return os.name == "nt"
-
-
 def synthesize(keys, log=print):
-    """Generate missing wav files for all speech keys (batched in one PowerShell run)."""
+    """Generate missing wav files for all speech keys with the active backend."""
     jobs = []
     seen = set()
     for key in keys:
@@ -69,16 +99,11 @@ def synthesize(keys, log=print):
         jobs.append({"text": _clean(text), "path": path + ".raw.wav", "voice": voice or "", "rate": max(-10, min(10, rate))})
     if not jobs:
         return
-    log(f"  synthesizing {len(jobs)} voice line(s)...")
-    d = cache_dir()
-    job_file = os.path.join(d, "jobs.json")
-    ps_file = os.path.join(d, "tts.ps1")
-    with open(job_file, "w", encoding="utf8") as fh:
-        json.dump(jobs, fh, ensure_ascii=False)
-    with open(ps_file, "w", encoding="utf8") as fh:
-        fh.write(PS_SCRIPT)
-    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_file, job_file],
-                   check=True, capture_output=True)
+    log(f"  synthesizing {len(jobs)} voice line(s) with {BACKEND}...")
+    if BACKEND == "piper":
+        _synth_piper(jobs, log)
+    else:
+        _synth_sapi(jobs)
     for key in keys:
         path = _key_file(key)
         raw = path + ".raw.wav"
@@ -90,6 +115,41 @@ def synthesize(keys, log=print):
             data = _trim(data)
             _write_wav(path, data)
             os.remove(raw)
+
+
+def _synth_sapi(jobs):
+    d = cache_dir()
+    job_file = os.path.join(d, "jobs.json")
+    ps_file = os.path.join(d, "tts.ps1")
+    with open(job_file, "w", encoding="utf8") as fh:
+        json.dump(jobs, fh, ensure_ascii=False)
+    with open(ps_file, "w", encoding="utf8") as fh:
+        fh.write(PS_SCRIPT)
+    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps_file, job_file],
+                   check=True, capture_output=True)
+
+
+def _synth_piper(jobs, log):
+    from pathlib import Path
+
+    from piper import PiperVoice
+    from piper.config import SynthesisConfig
+    from piper.download_voices import download_voice
+
+    vdir = Path(cache_dir()) / "piper"
+    vdir.mkdir(parents=True, exist_ok=True)
+    loaded = {}
+    for j in jobs:
+        name = piper_voice(j["voice"])
+        if name not in loaded:
+            model = vdir / f"{name}.onnx"
+            if not model.exists():
+                log(f"  downloading Piper voice {name} (one time, ~63 MB)...")
+                download_voice(name, vdir)
+            loaded[name] = PiperVoice.load(model)
+        cfg = SynthesisConfig(length_scale=1.0 / (1.0 + 0.08 * j["rate"]))
+        with wave.open(j["path"], "wb") as w:
+            loaded[name].synthesize_wav(j["text"], w, syn_config=cfg)
 
 
 def _read_wav(path):
@@ -145,11 +205,15 @@ def envelope(a):
     return [round(float(v), 3) for v in sm]
 
 
-def prepare_speech(keys, log=print):
-    """Returns dict key -> (seconds, envelope, ENV_RATE). Empty if TTS unavailable."""
-    if not keys or not tts_supported():
-        if keys and not tts_supported():
-            log("  (text-to-speech needs Windows SAPI; rendering without voices)")
+def prepare_speech(keys, log=print, engine="auto"):
+    """Returns dict key -> (seconds, envelope, ENV_RATE). Empty if no voice backend is available."""
+    global BACKEND
+    BACKEND = choose_backend(engine)
+    if not keys:
+        return {}
+    if BACKEND is None:
+        if engine != "none":
+            log("  (no voice engine available - install piper-tts; rendering without voices)")
         return {}
     try:
         synthesize(keys, log)
