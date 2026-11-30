@@ -189,11 +189,22 @@ class Scene:
         self.fade_out = 0.35
         self.title = None
         self.base_zoom = 1.2
+        self.auto_camera = False
+        self.header = None
+
+
+# Scripts are always written on a 1280x720 stage; the output frame can be any size/aspect.
+STAGE_W, STAGE_H = 1280, 720
 
 
 class Movie:
     def __init__(self, W, H, fps, scenes, meta):
         self.W, self.H, self.fps = W, H, fps
+        self.SW, self.SH = STAGE_W, STAGE_H
+        self.gy = STAGE_H * GROUND_FRAC
+        self.portrait = H > W
+        self.fit = min(W / STAGE_W, H / STAGE_H)  # stage -> frame scale at camera zoom 1
+        self.ui = min(W, H) / 720.0 * (1.2 if self.portrait else 1.0)  # bubble / caption / title scale
         self.scenes = scenes
         self.duration = sum(s.duration for s in scenes)
         self.meta = meta
@@ -264,12 +275,15 @@ def build(script, speech=None):
     chars = script.get("characters", {})
     styles = {n: Style(s) for n, s in chars.items()}
     narrator = script.get("narrator", {"voice": "male"})
-    gy = H * GROUND_FRAC
+    gy = STAGE_H * GROUND_FRAC
+    auto_default = script.get("auto_camera", H > W)
     scenes = []
     t_global = 0.0
     for idx, sc in enumerate(script.get("scenes", [])):
-        scene = _build_scene(sc, idx, W, H, gy, chars, styles, narrator, speech)
+        scene = _build_scene(sc, idx, STAGE_W, STAGE_H, gy, chars, styles, narrator, speech)
         scene.base_zoom = float(sc.get("zoom", script.get("zoom", 1.2)))
+        scene.auto_camera = bool(sc.get("auto_camera", auto_default))
+        scene.header = sc.get("header", script.get("header"))  # hook text pinned to the top of the frame
         scene.start = t_global
         t_global += scene.duration
         scenes.append(scene)
@@ -558,42 +572,79 @@ def _char_event(ev, who, start, scene, tracks, W, gy, chars, speech):
 # Camera
 # ---------------------------------------------------------------------------
 
-def _cam_resolve(spec, scene, t, W, H, gy):
-    zoom = float(spec.get("zoom", 1.0)) * scene.base_zoom
+AUTO_SAMPLES = (-0.9, -0.45, 0.0, 0.45, 0.9)  # seconds around the frame, for smooth framing
+# on-screen figure height as a fraction of frame height: (min, max)
+AUTO_FILL = {True: (0.15, 0.27), False: (0.22, 0.42)}
+
+
+def _auto_frame(scene, t, m):
+    """Centre and zoom that keep everyone on stage in view. Returns (cx, zoom relative to fit)."""
+    cxs, needs, hmax = [], [], 0.0
+    for d in AUTO_SAMPLES:
+        tt = min(max(t + d, 0.0), scene.duration)
+        xs, hs = [], []
+        for tr in scene.tracks.values():
+            if tr.visible_at(tt):
+                x = tr.x_at(tt)
+                if -30 < x < m.SW + 30:
+                    xs.append(x)
+                    hs.append(tr.H)
+        if xs:
+            lo, hi, h = min(xs), max(xs), max(hs)
+            hmax = max(hmax, h)
+            cxs.append((lo + hi) / 2)
+            needs.append(hi - lo + 1.15 * h + 60)
+    if not cxs:
+        hmax = 190.0
+        cx, need = m.SW / 2, m.W / (0.18 * m.H / hmax)
+    else:
+        cx, need = sum(cxs) / len(cxs), max(needs)
+    lo_f, hi_f = AUTO_FILL[m.portrait]
+    ztot = clamp(m.W / need, lo_f * m.H / hmax, hi_f * m.H / hmax)
+    return cx, ztot / m.fit
+
+
+def _cam_resolve(spec, scene, t, m, auto):
+    base = auto[1] if auto else scene.base_zoom
+    zoom = float(spec.get("zoom", 1.0)) * base
     x = spec.get("x")
     if x is None:
         if spec.get("follow") in scene.tracks:
             x = scene.tracks[spec["follow"]].x_at(t)
         elif spec.get("focus"):
             xs = [scene.tracks[n].x_at(t) for n in spec["focus"] if n in scene.tracks]
-            x = sum(xs) / len(xs) if xs else W / 2
+            x = sum(xs) / len(xs) if xs else m.SW / 2
         else:
-            x = W / 2
+            x = auto[0] if auto else m.SW / 2
     y = spec.get("y")
     if y is None:
-        y = lerp(H / 2, gy - 120, clamp(zoom - 1.0))
+        if m.portrait:  # put the ground about 72% of the way down the frame
+            y = m.gy - 0.22 * m.H / (zoom * m.fit)
+        else:
+            y = lerp(m.SH / 2, m.gy - 120, clamp(zoom - 1.0))
     return float(x), float(y), zoom
 
 
-def camera_at(scene, t, W, H):
-    gy = H * GROUND_FRAC
+def camera_at(scene, t, m):
+    """-> (cx, cy, zoom relative to m.fit, shake_x, shake_y) in stage units / output pixels."""
+    auto = _auto_frame(scene, t, m) if scene.auto_camera else None
     spec = scene.cam0
     active = None
     for seg in scene.cam_segs:
         if t >= seg[0]:
             active = seg
     if active is None:
-        cx, cy, z = _cam_resolve(spec, scene, t, W, H, gy)
+        cx, cy, z = _cam_resolve(spec, scene, t, m, auto)
     else:
         s, e, a, b, ease = active
         u = EASE.get(ease, smooth)((t - s) / max(1e-6, e - s))
-        ax, ay, az = _cam_resolve(a, scene, t, W, H, gy)
-        bx, by, bz = _cam_resolve(b, scene, t, W, H, gy)
+        ax, ay, az = _cam_resolve(a, scene, t, m, auto)
+        bx, by, bz = _cam_resolve(b, scene, t, m, auto)
         cx, cy, z = lerp(ax, bx, u), lerp(ay, by, u), lerp(az, bz, u)
     ox = oy = 0.0
     for s, e, amp in scene.shakes:
         if s <= t < e:
-            k = (1 - (t - s) / (e - s)) * amp * 14
+            k = (1 - (t - s) / (e - s)) * amp * 14 * m.fit
             ox += math.sin(t * 91) * k
             oy += math.cos(t * 77) * k
     return cx, cy, z, ox, oy

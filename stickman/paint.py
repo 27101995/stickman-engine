@@ -36,17 +36,26 @@ def font(name, size):
 
 
 class Painter:
-    """World -> canvas transform.  `p` is the parallax factor (0 = fixed to screen)."""
+    """World -> canvas transform.
 
-    def __init__(self, img, W, H, ss, cx=None, cy=None, zoom=1.0, p=1.0, ox=0.0, oy=0.0):
+    W, H     output frame size (pixels, before supersampling)
+    sw, sh   stage size in world units (defaults to W, H); parallax layers pivot on its centre
+    zoom     camera zoom relative to `fit` (the stage->frame scale)
+    p        parallax factor (0 = fixed to the stage view, 1 = moves fully with the camera)
+    """
+
+    def __init__(self, img, W, H, ss, cx=None, cy=None, zoom=1.0, p=1.0, ox=0.0, oy=0.0,
+                 fit=1.0, sw=None, sh=None):
         self.img = img
         self.draw = ImageDraw.Draw(img)
         self.W, self.H, self.ss = W, H, ss
-        cx = W / 2 if cx is None else cx
-        cy = H / 2 if cy is None else cy
-        self.cx = W / 2 + (cx - W / 2) * p
-        self.cy = H / 2 + (cy - H / 2) * p
-        self.z = 1 + (zoom - 1) * p
+        sw = W if sw is None else sw
+        sh = H if sh is None else sh
+        cx = sw / 2 if cx is None else cx
+        cy = sh / 2 if cy is None else cy
+        self.cx = sw / 2 + (cx - sw / 2) * p
+        self.cy = sh / 2 + (cy - sh / 2) * p
+        self.z = fit * (1 + (zoom - 1) * p)
         self.ox, self.oy = ox * p, oy * p
 
     # --- transforms -------------------------------------------------------
@@ -68,6 +77,11 @@ class Painter:
         left = self.cx - (self.W / 2 + self.ox) / self.z - margin
         right = self.cx + (self.W / 2 - self.ox) / self.z + margin
         return left, right
+
+    def world_y_range(self, margin=0):
+        top = self.cy - (self.H / 2 + self.oy) / self.z - margin
+        bottom = self.cy + (self.H / 2 - self.oy) / self.z + margin
+        return top, bottom
 
     # --- primitives (all sizes are world units) ---------------------------
     def line(self, pts, color, width, caps=True):

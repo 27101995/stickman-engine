@@ -11,7 +11,7 @@ from .paint import Painter
 from .skeleton import HEAD_R, draw_figure, solve
 from .timeline import camera_at
 from .util import clamp, rgb
-from .world import (GROUND_FRAC, Background, draw_bubble, draw_caption, draw_effect, draw_prop, draw_title,
+from .world import (GROUND_FRAC, Background, draw_bubble, draw_caption, draw_effect, draw_prop, draw_title, wrap,
                     layout_bubble)
 
 TYPE_CPS = 38.0
@@ -26,7 +26,7 @@ class Renderer:
     def _background(self, scene):
         k = id(scene)
         if k not in self._bg:
-            self._bg[k] = Background(scene.bg, self.m.W, self.m.H)
+            self._bg[k] = Background(scene.bg, self.m.SW, self.m.SH, self.m.W, self.m.H)
         return self._bg[k]
 
     def frame(self, t):
@@ -48,23 +48,28 @@ class Renderer:
         return img
 
     # ------------------------------------------------------------------
+    def _ui(self, img):
+        """Painter in UI units: output pixels / m.ui, origin at the top-left of the frame."""
+        W, H, u = self.m.W, self.m.H, self.m.ui
+        return Painter(img, W, H, self.ss, cx=W / (2 * u), cy=H / (2 * u), zoom=u)
+
     def _title(self, scene, lt):
-        W, H, ss = self.m.W, self.m.H, self.ss
+        W, H, ss, u = self.m.W, self.m.H, self.ss, self.m.ui
         tt = scene.title
         img = Image.new("RGB", (W * ss, H * ss), rgb(tt["bg"]))
-        pt = Painter(img, W, H, ss)
-        draw_title(pt, W, H, tt["text"], tt.get("subtitle"), lt, scene.duration, rgb(tt["color"]))
+        draw_title(self._ui(img), W / u, H / u, tt["text"], tt.get("subtitle"), lt, scene.duration, rgb(tt["color"]))
         return img
 
     def _story(self, scene, lt):
-        W, H, ss = self.m.W, self.m.H, self.ss
-        gy = H * GROUND_FRAC
+        m = self.m
+        W, H, ss = m.W, m.H, self.ss
+        gy = m.gy
         bg = self._background(scene)
         img = bg.sky_image(ss).copy()
-        cx, cy, z, ox, oy = camera_at(scene, lt, W, H)
+        cx, cy, z, ox, oy = camera_at(scene, lt, m)
 
         def mk(p):
-            return Painter(img, W, H, ss, cx, cy, z, p, ox, oy)
+            return Painter(img, W, H, ss, cx, cy, z, p, ox, oy, fit=m.fit, sw=m.SW, sh=m.SH)
 
         bg.draw_layers(mk, lt)
         main = mk(1.0)
@@ -105,18 +110,35 @@ class Renderer:
         for s, e, text in scene.captions:
             if s <= lt < e:
                 a = clamp(min((lt - s) / 0.25, (e - lt) / 0.25))
-                draw_caption(img, W, H, ss, text, a, lambda layer: Painter(layer, W, H, ss))
+                u = m.ui
+                draw_caption(img, W / u, H / u, ss, text, a, self._ui,
+                             bottom=(H / u) * 0.8 if m.portrait else None)
+        if scene.header:
+            self._header(img, scene.header)
         return img
 
+    def _header(self, img, text):
+        u = self.m.ui
+        Wu, Hu = self.m.W / u, self.m.H / u
+        pt = self._ui(img)
+        size = 46 if self.m.portrait else 34
+        lines = wrap(pt, text, size, "impact", Wu * 0.88)
+        y = Hu * 0.11 if self.m.portrait else 34
+        for line in lines:
+            pt.text(Wu / 2, y, line, size, (255, 255, 255), "impact", stroke=4, stroke_fill=(20, 20, 24))
+            y += size * 1.12
+
     def _bubbles(self, img, scene, lt, main, heads):
-        W, H, ss = self.m.W, self.m.H, self.ss
-        ui = Painter(img, W, H, ss)
+        u = self.m.ui
+        W = self.m.W / u  # all bubble layout is in UI units
+        ui = self._ui(img)
         placed = []
         for b in sorted(scene.bubbles, key=lambda b: b["start"]):
             if not (b["start"] <= lt < b["end"]) or b["who"] not in heads:
                 continue
             (hx, hy), f, hh = heads[b["who"]]
             ax, ay = main.to_screen(hx, hy - HEAD_R * hh * 1.25)
+            ax, ay = ax / u, ay / u
             lay = layout_bubble(ui, b["text"], b["style"])
             w, h = lay["w"], lay["h"]
             gap = 44 if b["style"] != "shout" else 56

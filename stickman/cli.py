@@ -17,8 +17,13 @@ def load_script(path):
         return json.load(fh)
 
 
-def prepare(path, tts=True, log=print):
+FORMATS = {"landscape": (1280, 720), "hd": (1920, 1080), "vertical": (1080, 1920), "square": (1080, 1080)}
+
+
+def prepare(path, tts=True, log=print, fmt=None):
     script = load_script(path)
+    if fmt:
+        script["width"], script["height"] = FORMATS[fmt]
     speech = {}
     if tts:
         speech = audio.prepare_speech(collect_lines(script), log)
@@ -31,7 +36,7 @@ def cmd_render(a):
     out = a.output or os.path.join("out", base + ".mp4")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     print(f"[1/3] building timeline from {a.script}")
-    script, movie, speech = prepare(a.script, tts=not a.no_tts)
+    script, movie, speech = prepare(a.script, tts=not a.no_tts, fmt=a.format)
     if a.fps:
         movie.fps = a.fps
     print(f"      {len(movie.scenes)} scenes, {movie.duration:.1f}s at {movie.W}x{movie.H} {movie.fps}fps")
@@ -56,7 +61,7 @@ def cmd_render(a):
 
 
 def cmd_still(a):
-    _, movie, _ = prepare(a.script, tts=not a.no_tts)
+    _, movie, _ = prepare(a.script, tts=not a.no_tts, fmt=a.format)
     img = Renderer(movie, a.ss).frame(a.time)
     out = a.output or "still.png"
     img.save(out)
@@ -66,7 +71,7 @@ def cmd_still(a):
 def cmd_sheet(a):
     from PIL import Image, ImageDraw
     from .paint import font
-    _, movie, _ = prepare(a.script, tts=not a.no_tts)
+    _, movie, _ = prepare(a.script, tts=not a.no_tts, fmt=a.format)
     r = Renderer(movie, 1)
     times = []
     t = a.every / 2
@@ -167,7 +172,14 @@ def cmd_make(a):
     cmd_render(a)
 
 
+def _format_arg(p):
+    p.add_argument("--format", choices=sorted(FORMATS),
+                   help="output frame: landscape 1280x720, hd 1920x1080, vertical 1080x1920 (Reels/Shorts), "
+                        "square 1080x1080; overrides the script's width/height")
+
+
 def _render_args(r):
+    _format_arg(r)
     r.add_argument("--draft", action="store_true", help="fast preview quality (no supersampling)")
     r.add_argument("--ss", type=int, default=2, help="supersampling factor (default 2)")
     r.add_argument("--workers", type=int, default=0, help="parallel render processes (default: cpu-1)")
@@ -225,6 +237,7 @@ def main(argv=None):
     s.add_argument("-o", "--output")
     s.add_argument("--ss", type=int, default=2)
     s.add_argument("--no-tts", action="store_true")
+    _format_arg(s)
     s.set_defaults(fn=cmd_still)
 
     c = sub.add_parser("sheet", help="contact sheet of frames for a quick review")
@@ -233,6 +246,7 @@ def main(argv=None):
     c.add_argument("--every", type=float, default=3.0)
     c.add_argument("--cols", type=int, default=5)
     c.add_argument("--no-tts", action="store_true")
+    _format_arg(c)
     c.set_defaults(fn=cmd_sheet)
 
     i = sub.add_parser("info", help="print the scene timeline")

@@ -34,6 +34,8 @@ Title scene: {{"type": "title", "text": "BIG TEXT", "subtitle": "...", "duration
 Story scene: {{"background": <bg>, "props": [...], "cast": {{...}}, "camera": {{"zoom": 1.0}} (optional), "events": [...]}}
 
 ## Stage geometry
+- Vertical Reels: set "width": 1080, "height": 1920 (and optionally a top-level "header": "HOOK LINE"). Positions stay
+  on the same 1280-wide stage; an automatic camera frames whoever is on stage, so keep characters 150–300 px apart.
 - World is 1280 wide; the ground line is at y=576. The default camera zoom (1.2) shows x≈110..1170.
 - Keep characters who are on stage between x=180 and x=1100. Two people talking stand 130–260 px apart.
 - Enter or exit with "to": "offscreen_left" / "offscreen_right" (cast x of -120 or 1400 starts them off stage).

@@ -44,7 +44,21 @@ An H.264/AAC MP4 at the script's `width`×`height` (default 1280×720, 30 fps).
 
 None for rendering. The only paid feature is the optional `generate`/`make` prompt mode, which calls the Claude API and needs `ANTHROPIC_API_KEY`. Automated agents should write scripts themselves and leave that mode alone.
 
+## Vertical Reels / Shorts (9:16)
+
+```bash
+python -m stickman render story.json --format vertical -o out/reel.mp4 --no-tts   # 1080x1920
+```
+
+Or put `"width": 1080, "height": 1920` in the script; see [examples/showcase_reel.json](examples/showcase_reel.json).
+
+- **The same script works in both shapes.** Positions are always written on the 1280-wide stage. In vertical, an automatic camera keeps whoever is on stage in frame and zooms in on them, with the ground about 70% of the way down, so the figures fill a quarter of the frame or more.
+- **Keep the characters close in Reels.** Two characters talking should stand 150–300 px apart. Wider gaps make the camera zoom out, and the figures get smaller.
+- **Explicit camera events still apply.** `zoom` multiplies the automatic zoom, and `x`/`follow`/`focus` override where it points.
+- **`"header": "HOOK TEXT"`** (script-wide, or per scene) pins a bold hook line to the top of the frame.
+- **Bubbles, subtitles and titles scale up for phone screens.** Subtitles sit above the bottom 20% of the frame, clear of the Reels caption area.
+- **Other shapes:** `--format square` (1080×1080) and `--format hd` (1920×1080) are also available.
+
 ## Known limits
 
-- **Vertical 9:16 (Reels/Shorts) is not tuned yet.** Setting `"width": 1080, "height": 1920` renders, but the stage was designed for landscape, so the characters come out small at the bottom of a mostly empty frame. Until a vertical mode exists, render landscape, or crop a 9:16 window from a 1080p render with ffmpeg (`crop=ih*9/16:ih`), keeping the action near the centre.
 - The figures are drawn in side view, so a head shake moves the eyes rather than turning the head.

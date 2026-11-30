@@ -40,7 +40,8 @@ PRESETS = {
 
 
 class Background:
-    def __init__(self, spec, W, H):
+    def __init__(self, spec, W, H, OW=None, OH=None):
+        """W, H: stage size (world units). OW, OH: output frame size (for the sky gradient)."""
         if isinstance(spec, str) or spec is None:
             spec = {"preset": spec or "white"}
         base = dict(PRESETS.get(spec.get("preset", "white"), PRESETS["white"]))
@@ -59,12 +60,13 @@ class Background:
         self.line = rgb(spec.get("line", base["line"]))
         self.layers = base["layers"] if "layers" not in spec else [(n, p) for n, p in spec["layers"]]
         self.W, self.H = W, H
+        self.OW, self.OH = OW or W, OH or H
         self.gy = H * GROUND_FRAC
         self._sky_cache = {}
 
     def sky_image(self, ss):
         if ss not in self._sky_cache:
-            w, h = int(self.W * ss), int(self.H * ss)
+            w, h = int(self.OW * ss), int(self.OH * ss)
             col = Image.new("RGB", (1, 256))
             for i in range(256):
                 col.putpixel((0, i), mix(self.sky[0], self.sky[1], i / 255.0))
@@ -116,10 +118,13 @@ def L_moon(pt, bg, t):
 
 
 def L_stars(pt, bg, t):
+    top = min(0.0, pt.world_y_range(20)[0])
+    span = bg.gy * 0.85 - top
+    n = max(2, int(span / 240))
     for k in _tiles(pt, 60, 100):
-        for j in range(2):
+        for j in range(n):
             x = k * 60 + rand("sx", k, j) * 60
-            y = rand("sy", k, j) * bg.gy * 0.85
+            y = top + rand("sy", k, j) * span
             tw = 0.6 + 0.4 * math.sin(t * 2 + k * 1.7 + j)
             r = 1.2 + 1.6 * rand("sr", k, j) * tw
             pt.circle((x, y), r, fill=(255, 255, 230))
@@ -216,9 +221,13 @@ def L_sea(pt, bg, t):
 
 
 def L_snowfall(pt, bg, t):
-    for i in range(90):
-        x = (rand("fx", i) * bg.W + 25 * math.sin(t + i)) % bg.W
-        y = (rand("fy", i) * bg.H + t * (40 + 40 * rand("fv", i))) % bg.H
+    left, right = pt.world_x_range(10)
+    top, bottom = pt.world_y_range(10)
+    w, h = right - left, bottom - top
+    n = int(90 * max(1.0, h / bg.H))
+    for i in range(n):
+        x = left + (rand("fx", i) * w + 25 * math.sin(t + i)) % w
+        y = top + (rand("fy", i) * h + t * (40 + 40 * rand("fv", i))) % h
         pt.circle((x, y), 1.5 + 2 * rand("fr", i), fill=(255, 255, 255))
 
 
@@ -734,16 +743,16 @@ def draw_bubble(pt, lay, box, anchor, style, reveal, pop):
         y += lay["lh"]
 
 
-def draw_caption(img, W, H, ss, text, alpha, painter_factory):
-    """Bottom subtitle bar, drawn with translucency."""
-    from PIL import Image as _I, ImageDraw as _D
+def draw_caption(img, W, H, ss, text, alpha, painter_factory, bottom=None):
+    """Subtitle bar, drawn with translucency. W, H are UI units; `bottom` is the bar's lower edge."""
+    from PIL import Image as _I
     layer = _I.new("RGBA", img.size, (0, 0, 0, 0))
     pt = painter_factory(layer)
-    lines = wrap(pt, text, 26, "bold", W * 0.78)
+    lines = wrap(pt, text, 26, "bold", W * 0.82)
     lh = 34
     h = lh * len(lines) + 22
     w = max(pt.text_size(l, 26, "bold")[0] for l in lines) + 48
-    y0 = H - h - 26
+    y0 = (H - 26 if bottom is None else bottom) - h
     pt.rect(W / 2 - w / 2, y0, W / 2 + w / 2, y0 + h, fill=(0, 0, 0, int(165 * alpha)), radius=12)
     y = y0 + 11 + lh / 2
     for l in lines:
@@ -754,13 +763,21 @@ def draw_caption(img, W, H, ss, text, alpha, painter_factory):
 
 def draw_title(pt, W, H, text, sub, t, dur, color):
     u_in = ease_out(t / 0.6)
+    size = 72.0
+    w = pt.text_size(text, size, "impact")[0]
+    if w > W * 0.9:  # shrink long titles to fit the frame
+        size *= W * 0.9 / w
+        w = W * 0.9
     y = H * 0.45 + (1 - u_in) * 40
-    pt.text(W / 2, y, text, 72, color, "impact", stroke=0)
+    pt.text(W / 2, y, text, size, color, "impact", stroke=0)
     if sub:
         a = smooth((t - 0.4) / 0.6)
         if a > 0:
-            pt.text(W / 2, H * 0.45 + 70, sub, 30, color, "comic")
-    w = pt.text_size(text, 72, "impact")[0]
+            ssize = 30.0
+            sw = pt.text_size(sub, ssize, "comic")[0]
+            if sw > W * 0.9:
+                ssize *= W * 0.9 / sw
+            pt.text(W / 2, H * 0.45 + size * 0.97, sub, ssize, color, "comic")
     lw = w * ease_out((t - 0.2) / 0.8)
     if lw > 2:
-        pt.line([(W / 2 - lw / 2, y + 48), (W / 2 + lw / 2, y + 48)], color, 5)
+        pt.line([(W / 2 - lw / 2, y + size * 0.67), (W / 2 + lw / 2, y + size * 0.67)], color, 5)

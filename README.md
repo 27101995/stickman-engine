@@ -44,6 +44,8 @@ python -m stickman info story.json                      # scene timings
 python -m stickman list                                 # every action / mood / fx / prop / background
 ```
 
+**Vertical videos (Reels, Shorts, TikTok):** add `--format vertical` to `render`, `still` or `sheet` to get 1080×1920 from the same script. In vertical, an automatic camera keeps the characters framed large, and a script-level `"header": "..."` shows a hook line at the top. `--format square` and `--format hd` are also available.
+
 `python -m stickman lines story.json` exports every spoken line with its start and end time, for adding an external voice track. Running the engine from an automated agent or on Linux is covered in [INTEGRATION.md](INTEGRATION.md).
 
 Render options: `--no-tts`, `--no-sfx`, `--workers N`, `--ss N` (supersampling, default 2), `--fps`, `--crf`.
