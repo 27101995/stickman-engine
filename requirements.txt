@@ -1,0 +1,4 @@
+Pillow>=10.1
+numpy>=1.24
+imageio-ffmpeg>=0.5   # bundled ffmpeg, used only when ffmpeg is not on PATH
+anthropic>=2.14       # optional: only for `generate` / `make` prompt mode

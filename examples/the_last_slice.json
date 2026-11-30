@@ -1,0 +1,117 @@
+{
+  "title": "The Last Slice",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "narrator": { "voice": "Hazel", "rate": 0 },
+
+  "characters": {
+    "max":  { "color": "#1d1d1f", "accessories": ["cap"], "accessory_color": "#2f6fdb", "voice": "David", "rate": 1 },
+    "lily": { "color": "#1d1d1f", "accessories": ["ponytail", "bow"], "accessory_color": "#5a3a22", "voice": "Zira", "rate": 1, "pitch": 1.08 },
+    "bob":  { "color": "#1d1d1f", "accessories": ["tophat", "mustache"], "voice": "David", "rate": 0, "pitch": 0.86, "height": 205 }
+  },
+
+  "scenes": [
+    { "type": "title", "text": "THE LAST SLICE", "subtitle": "a stickman short", "duration": 3.2, "bg": "#1b1f2a" },
+
+    {
+      "background": "park",
+      "props": [
+        { "type": "tree", "x": 170 }, { "type": "tree", "x": 1120, "scale": 1.1 },
+        { "type": "bench", "x": 640 }, { "type": "bush", "x": 930 }, { "type": "bush", "x": 360, "scale": 0.8 },
+        { "type": "flower", "x": 300 }, { "type": "flower", "x": 320, "color": "#f5c542" }, { "type": "flower", "x": 980, "color": "#9b59ff" }
+      ],
+      "cast": {
+        "max":  { "x": -120, "hold": "pizza", "mood": "happy" },
+        "lily": { "x": 1420, "facing": "left" }
+      },
+      "events": [
+        { "who": "max", "do": "walk", "to": 640, "fx": "notes" },
+        { "narrate": "One sunny afternoon, Max had saved the very last slice of pizza.", "parallel": true },
+        { "who": "max", "do": "sit" },
+        { "who": "max", "say": "Finally... lunch time!" },
+        { "who": "lily", "do": "run", "to": 1010 },
+        { "who": "lily", "do": "wave", "shout": "Hiii, Max!", "mood": "happy" },
+        { "who": "max", "say": "Oh no. It's Lily.", "mood": "worried", "fx": "sweat" },
+        { "who": "lily", "do": "walk", "to": { "char": "max", "gap": 140 } },
+        { "who": "lily", "do": "point", "say": "Is that... the LAST slice?", "mood": "surprised" },
+        { "who": "max", "do": "shake_head", "say": "No! I mean... maybe?" },
+        { "who": "lily", "think": "I need that pizza.", "mood": "angry", "do": "scratch_head" },
+        { "who": "lily", "do": "point_up", "shout": "LOOK! A flying elephant!", "mood": "surprised" },
+        { "who": "max", "do": "stand", "mood": "surprised" },
+        { "who": "max", "face": "left", "say": "Where?!", "fx": "question" },
+        { "who": "max", "do": "look_around", "dur": 1.6, "nowait": true },
+        { "who": "lily", "do": "sneak", "to": { "char": "max", "gap": 95 }, "mood": "happy" },
+        { "who": "lily", "do": "point", "dur": 0.5 },
+        { "who": "max", "hold": null, "sfx": "pop" },
+        { "who": "lily", "hold": "pizza", "parallel": true },
+        { "who": "lily", "do": "run", "to": "offscreen_right", "say": "Thanks, Max!", "mood": "laugh" },
+        { "who": "max", "face": "right", "shout": "HEY! My PIZZA!", "mood": "angry", "fx": "anger", "parallel": true, "delay": 0.4 },
+        { "who": "max", "do": "run", "to": "offscreen_right" }
+      ]
+    },
+
+    {
+      "background": "city",
+      "props": [
+        { "type": "lamp", "x": 260 }, { "type": "mailbox", "x": 420 },
+        { "type": "box", "x": 700 }, { "type": "trash", "x": 1060 }, { "type": "lamp", "x": 1180, "flip": true }
+      ],
+      "cast": {
+        "lily": { "x": -120, "hold": "pizza", "mood": "laugh" },
+        "max":  { "x": -420, "mood": "angry" }
+      },
+      "events": [
+        { "who": "lily", "do": "run", "to": 560, "shout": "Can't catch me!" },
+        { "who": "max", "do": "run", "to": 420, "parallel": true, "delay": 0.4, "fx": "speed" },
+        { "who": "max", "shout": "Come back here!", "parallel": true, "delay": 0.6 },
+        { "who": "lily", "do": "jump", "to": 860, "height": 0.5 },
+        { "who": "lily", "do": "run", "to": 1100, "nowait": true },
+        { "who": "max", "do": "run", "to": 615, "parallel": true },
+        { "who": "max", "do": "fall_forward", "sfx": "slip", "mood": "dizzy" },
+        { "who": "max", "fx": "dizzy", "fx_dur": 2.4, "shake": 0.8, "dur": 0.4 },
+        { "wait": 0.6 },
+        { "who": "lily", "face": "max", "say": "Uh... Max?", "mood": "worried" },
+        { "who": "lily", "do": "walk", "to": { "char": "max", "gap": 230 } },
+        { "who": "lily", "say": "Are you okay?", "mood": "sad" },
+        { "who": "max", "do": "getup", "mood": "sad" },
+        { "who": "max", "face": "lily", "do": "cry", "say": "I just... wanted... my lunch.", "mood": "cry" },
+        { "camera": { "focus": ["max", "lily"], "zoom": 1.35 }, "dur": 1.5 },
+        { "who": "lily", "do": "think", "think": "Hmm...", "mood": "neutral" },
+        { "who": "lily", "fx": "lightbulb", "mood": "happy" },
+        { "who": "lily", "do": "point", "say": "Hey! Let's share it. Half for you, half for me!" },
+        { "who": "max", "say": "Really?! You'd do that?", "mood": "surprised", "fx": "sparkle" },
+        { "who": "lily", "do": "nod", "say": "That's what friends are for." },
+        { "who": "lily", "do": "walk", "to": { "char": "max", "gap": 120 } },
+        { "camera": { "zoom": 1.0, "x": 640 }, "dur": 1.0 },
+        { "who": ["max", "lily"], "do": "high_five", "mood": "happy", "sfx": "clap" },
+        { "who": ["max", "lily"], "do": "cheer", "shout": "YAY!" }
+      ]
+    },
+
+    {
+      "background": "sunset",
+      "props": [ { "type": "bench", "x": 645 }, { "type": "lamp", "x": 860 }, { "type": "bush", "x": 300 } ],
+      "cast": {
+        "max":  { "x": 600, "state": "sitting", "hold": "pizza", "mood": "happy" },
+        "lily": { "x": 690, "state": "sitting", "hold": "pizza", "mood": "happy", "facing": "left" },
+        "bob":  { "x": 1450, "facing": "left", "hold": "pizza_box", "mood": "happy" }
+      },
+      "events": [
+        { "narrate": "And so, the last slice became two very happy halves." },
+        { "who": ["max", "lily"], "do": "drink", "dur": 1.8 },
+        { "who": "max", "say": "Mmm! Sharing makes pizza taste better!" },
+        { "who": "lily", "do": "laugh", "say": "Told you!", "mood": "laugh" },
+        { "who": "bob", "do": "walk", "to": 960, "say": "Hey, guys! Anyone want a WHOLE pizza?" },
+        { "who": "lily", "face": "bob" },
+        { "who": ["max", "lily"], "shout": "WHAT?!", "mood": "surprised", "fx": "exclaim", "shake": 0.5, "dur": 0.4 },
+        { "who": ["max", "lily"], "do": "stand" },
+        { "who": ["max", "lily"], "do": "cheer", "shout": "PIZZA PARTY!", "mood": "laugh" },
+        { "who": ["max", "lily", "bob"], "do": "dance", "dur": 4.5, "fx": "notes", "parallel": true, "delay": 1.0 },
+        { "narrate": "The end.", "parallel": true, "delay": 3.0 }
+      ]
+    },
+
+    { "type": "title", "text": "THE END", "subtitle": "made with the Stickman Engine", "duration": 3.5, "bg": "#1b1f2a" }
+  ]
+}

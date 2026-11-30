@@ -1,0 +1,43 @@
+{
+  "title": "Showcase",
+  "narrator": { "voice": "Hazel" },
+  "characters": {
+    "hero":  { "accessories": ["headband", "cape"], "voice": "David", "rate": 1 },
+    "brute": { "accessories": ["spiky_hair", "sunglasses"], "voice": "David", "pitch": 0.8, "height": 215 },
+    "sam":   { "accessories": ["glasses", "tie"], "voice": "Zira" }
+  },
+  "scenes": [
+    {
+      "background": "night",
+      "props": [ { "type": "campfire", "x": 640 }, { "type": "tent", "x": 300 }, { "type": "pine", "x": 1050 } ],
+      "cast": { "sam": { "x": 820, "state": "lying", "facing": "left" }, "hero": { "x": -100 } },
+      "events": [
+        { "who": "sam", "fx": "zzz", "fx_dur": 4 },
+        { "who": "hero", "do": "walk", "to": 520 },
+        { "who": "hero", "do": "wave", "parallel": true, "delay": 0.5, "dur": 1.5 },
+        { "who": "hero", "say": "Wake up, Sam! Big day!" },
+        { "who": "sam", "do": "getup", "mood": "dizzy" },
+        { "who": "sam", "do": "stretch", "mood": "neutral" },
+        { "who": "sam", "say": "Five more minutes...", "mood": "sad" }
+      ]
+    },
+    {
+      "background": "desert",
+      "props": [ { "type": "cactus", "x": 200 }, { "type": "rock", "x": 1000 } ],
+      "cast": { "hero": { "x": 380, "hold": "sword" }, "brute": { "x": 1400, "facing": "left", "mood": "angry" } },
+      "camera": { "zoom": 1.0 },
+      "events": [
+        { "who": "brute", "do": "march", "to": 860, "shout": "This is MY desert!" },
+        { "who": "hero", "do": "hero", "say": "Not today.", "hold": null },
+        { "camera": { "focus": ["hero", "brute"], "zoom": 1.25 }, "dur": 1.2 },
+        { "who": "brute", "do": "run", "to": { "char": "hero", "gap": 110 } },
+        { "who": "hero", "do": "block" },
+        { "who": "hero", "do": "punch", "target": "brute" },
+        { "who": "hero", "do": "kick", "target": "brute", "ko": true },
+        { "who": "brute", "fx": "dizzy", "fx_dur": 2.5 },
+        { "who": "hero", "do": "cheer", "shout": "VICTORY!", "mood": "laugh", "sfx": "tada" },
+        { "camera": { "zoom": 1.0, "x": 640 }, "dur": 1.0 }
+      ]
+    }
+  ]
+}
